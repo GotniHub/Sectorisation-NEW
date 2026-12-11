@@ -1,0 +1,14 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {build} from 'esbuild';
+const root=process.cwd(),out=path.join(root,'dist');
+await fs.mkdir(path.join(out,'assets'),{recursive:true});
+await build({entryPoints:['src/main.tsx'],bundle:true,format:'esm',target:'es2022',outfile:path.join(out,'assets','main.js'),minify:true,jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},logLevel:'info'});
+await fs.cp(path.join(root,'public'),out,{recursive:true});
+const version=createHash('sha256').update(await fs.readFile(path.join(out,'assets','main.js'))).update(await fs.readFile(path.join(out,'styles.css'))).digest('hex').slice(0,12);
+await fs.copyFile(path.join(out,'assets','main.js'),path.join(out,'assets',`main-${version}.js`));
+await fs.copyFile(path.join(out,'styles.css'),path.join(out,`styles-${version}.css`));
+const html=(await fs.readFile('index.html','utf8')).replace('src="/src/main.tsx"',`src="/assets/main-${version}.js"`).replace('href="/styles.css"',`href="/styles-${version}.css"`);
+await fs.writeFile(path.join(out,'index.html'),html,'utf8');
+console.log('Frontend compilé dans dist.');

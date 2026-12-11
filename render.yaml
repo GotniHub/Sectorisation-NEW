@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: sectoris-france
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: SECTORIS_CLOUD
+        value: "true"
+      - key: SECTORIS_ACCESS_PASSWORD
+        generateValue: true
+      - key: SECTORIS_DB_URL
+        sync: false
+      - key: SECTORIS_DB_USER
+        sync: false
+      - key: SECTORIS_DB_PASSWORD
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xms32m -Xmx280m -Xss512k -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:ReservedCodeCacheSize=48m -XX:+ExitOnOutOfMemoryError"
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: "12"
+      - key: SERVER_TOMCAT_THREADS_MIN_SPARE
+        value: "2"

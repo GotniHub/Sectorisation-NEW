@@ -1,0 +1,17 @@
+.tools/
+backend/target/
+frontend/node_modules/
+frontend/dist/
+backend/data/
+backend/src/main/resources/static/
+frontend/*.tsbuildinfo
+data/*.xlsx
+data/legacy-reference.zip
+*.log
+*.pid
+.env
+.env.*
+output/deployment/
+tmp/
+playwright-report/
+test-results/

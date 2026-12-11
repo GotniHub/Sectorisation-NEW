@@ -1,0 +1,8 @@
+{
+  "source": "https://geo.api.gouv.fr/communes?fields=code,codeDepartement,codesPostaux,centre&format=json",
+  "retrievedAt": "2026-10-14T10:46:43.687Z",
+  "sha256": "a2af1d9cf0e9827f201e94b65c49a77f4528dad83e43247e2185c9fbffae1460",
+  "communes": 34969,
+  "postalCenters": 6326,
+  "method": "Moyenne des centres de communes pour chaque couple département/code postal. Position estimée, sans adresse client."
+}

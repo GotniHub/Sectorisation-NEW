@@ -1,0 +1,38 @@
+import {useEffect,useState} from 'react';
+import type {FeatureCollection} from 'geojson';
+import type {Scenario,Representative,RepresentativeInput,Department,Overview,ProximityOptions} from './types';
+import {number,percent,defaultProximity} from './types';
+import TeamManager from './TeamManager';
+import ProximityControls from './ProximityControls';
+import SubsectorExplorer from './SubsectorExplorer';
+import {Users,Workflow,SlidersHorizontal,LoaderCircle} from './icons';
+type Props={scenario:Scenario;representatives:Representative[];departments:Department[];geo:FeatureCollection|null;overview:Overview;busy:boolean;onRebuild:(team:Representative[],sharing:boolean,counts:Record<string,number>,proximity:ProximityOptions|null)=>Promise<void>;onScenario:(s:Scenario)=>void;onError:(error:unknown)=>void};
+export default function HierarchyPanel({scenario,representatives,departments,geo,busy,onRebuild,onScenario,onError}:Props){
+    const [team,setTeam]=useState<Representative[]>([]),[sharing,setSharing]=useState(true),[automatic,setAutomatic]=useState(true),[counts,setCounts]=useState<Record<string,number>>({}),[dirty,setDirty]=useState(false),[proximity,setProximity]=useState<ProximityOptions>(defaultProximity);
+    const reset=()=>{setTeam(scenario.team?.length?scenario.team:representatives);setSharing(scenario.subsectors?.length?Boolean(scenario.parameters.allowDepartmentSharing):true);setAutomatic(true);setCounts(Object.fromEntries(scenario.sectors.map(s=>[s.id,scenario.subsectors?.filter(c=>c.parentId===s.id).length||1])));setProximity((scenario.parameters.proximity as ProximityOptions|null)??defaultProximity);setDirty(false)};
+    useEffect(reset,[scenario]);
+    const assignments=Object.fromEntries((scenario.subsectors??[]).map(c=>[c.representativeId,c.parentId+' / '+c.name]));
+    const changeTeam=(next:Representative[])=>{setTeam(next);setDirty(true)};
+    const add=(input:RepresentativeInput)=>changeTeam([...team,{id:crypto.randomUUID(),...input,longitude:0,latitude:0,address:'Position à recalculer',simulated:true,currentClients:0,currentCa:0,currentVisits:0}]);
+    const edit=(id:string,input:RepresentativeInput)=>changeTeam(team.map(r=>r.id===id?{...r,...input}:r));
+    const total=Object.values(counts).reduce((n,v)=>n+v,0),valid=!sharing||(proximity.maxDistanceKm>=1&&proximity.maxDistanceKm<=2000&&proximity.maxExtraDistanceKm>=0&&proximity.maxExtraDistanceKm<=2000);
+    const disabled=busy||team.length<scenario.sectors.length||(!automatic&&total!==team.length)||!valid;
+    const recalc=async()=>{try{await onRebuild(team,sharing,automatic?{}:counts,sharing?proximity:null)}catch(e){onError(e)}};
+    return <div className="hierarchy-panel">
+        <div className="hierarchy-summary"><div><Users size={22}/><span>Commerciaux utilisés<strong>{scenario.hierarchyQuality?.representativesUsed??0} / {scenario.team?.length||team.length}</strong></span></div><div><Workflow size={22}/><span>Sous-secteurs<strong>{scenario.subsectors?.length??0}</strong></span></div><div><SlidersHorizontal size={22}/><span>Dispersion globale CANF<strong>{scenario.hierarchyQuality?percent(scenario.hierarchyQuality.caCv):'À calculer'}</strong></span></div><div><span>Proximité du résultat<strong>{scenario.parameters.proximity?`Rayon ${(scenario.parameters.proximity as ProximityOptions).maxDistanceKm} km`:'Limites non appliquées'}</strong></span></div></div>
+        <section className="card"><div className="card-heading"><div><h2>Décomposer les secteurs</h2><p>Les grands secteurs restent fixes. Un portefeuille par commercial, centré sur sa localisation.</p></div><span className={dirty?'simulated-tag':'used-tag'}>{dirty?'Modifications à appliquer':'Simulation enregistrée'}</span></div>
+        <div className="decomposition-controls"><fieldset><legend>Choisir la logique des sous-secteurs</legend>
+            <label className={sharing?'mode-option selected':'mode-option'}><input type="radio" name="subsector-mode" checked={sharing} onChange={()=>{setSharing(true);setDirty(true)}}/><div><strong>Départements partagés</strong><span>Clients répartis autour des commerciaux, avec rayon maximal et équilibrage CANF, visites et magasins.</span></div></label>
+            <label className={!sharing?'mode-option selected':'mode-option'}><input type="radio" name="subsector-mode" checked={!sharing} onChange={()=>{setSharing(false);setDirty(true)}}/><div><strong>Départements entiers</strong><span>Un seul sous-secteur par département. Les charges indivisibles peuvent limiter l’équilibre.</span></div></label>
+        </fieldset>
+        {sharing&&<ProximityControls value={proximity} disabled={busy} onChange={p=>{setProximity(p);setDirty(true)}}/>}
+        {sharing&&!scenario.parameters.proximity&&scenario.subsectors.length>0&&<p className="notice">Ce résultat a été calculé sans limites de proximité. Rééquilibrez pour appliquer le rayon et la marge choisis.</p>}
+        <div className="allocation-controls"><label className="check-line"><input type="checkbox" checked={automatic} disabled={busy} onChange={e=>{setAutomatic(e.target.checked);setDirty(true)}}/>Répartir automatiquement les commerciaux entre les secteurs</label><div className="allocation-grid">{scenario.sectors.map(s=><label key={s.id}>{s.name}<input aria-label={'Nombre de sous-secteurs '+s.name} type="number" min={1} max={sharing?s.metrics.clients:s.departments.length} disabled={automatic||busy} value={counts[s.id]??1} onChange={e=>{setCounts(c=>({...c,[s.id]:Math.max(1,Number(e.target.value))}));setDirty(true)}}/><small>{s.departments.length} départements · {number(s.metrics.clients)} clients</small></label>)}</div><p className="muted">{automatic?sharing?`${team.length} commerciaux répartis selon leur département principal dans les secteurs. Les nombres affichés correspondent au dernier calcul.`:`${team.length} commerciaux répartis selon les charges des secteurs.`:`${total} sous-secteurs pour ${team.length} commerciaux. Les totaux doivent être égaux.`}</p></div>
+        <div className="form-actions"><span>Toutes les affectations restent dans leur secteur parent. Le dernier résultat reste visible pendant le calcul.</span><button className="button primary" disabled={disabled} onClick={recalc}>{busy?<LoaderCircle size={16} className="spin"/>:<SlidersHorizontal size={16}/>} {scenario.subsectors?.length?'Rééquilibrer les sous-secteurs':'Créer les sous-secteurs'}</button></div></div></section>
+        {busy&&<div className="notice inline"><LoaderCircle size={18} className="spin"/>Calcul de la proximité et de l’équilibre en cours.</div>}
+        {(scenario.hierarchyQuality?.warnings?.length??0)>0&&<details className="card hierarchy-warnings"><summary>Points à examiner · {scenario.hierarchyQuality!.warnings.length}</summary>{scenario.hierarchyQuality!.warnings.map((w,i)=><div className="notice inline" key={i}>{w}</div>)}</details>}
+        {scenario.subsectors.length>0&&geo&&<SubsectorExplorer scenario={scenario} geo={geo} busy={busy||dirty} onScenario={onScenario} onError={onError}/>}
+        <TeamManager team={team} departments={departments} busy={busy} title="Équipe utilisée dans la simulation" description="Ajouts, retraits et modifications restent propres à cette simulation. Rééquilibrez pour les appliquer." assignments={assignments} onAdd={add} onEdit={edit} onDelete={id=>changeTeam(team.filter(r=>r.id!==id))}/>
+        {dirty&&<div className="draft-actions"><span>Paramètres ou équipe modifiés. Les résultats correspondent au dernier calcul enregistré.</span><button className="button secondary" disabled={busy} onClick={reset}>Annuler les modifications</button><button className="button primary" disabled={disabled} onClick={recalc}>Appliquer et rééquilibrer</button></div>}
+    </div>;
+}

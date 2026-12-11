@@ -1,0 +1,21 @@
+server:
+  port: ${PORT:8080}
+  address: ${BIND_ADDRESS:127.0.0.1}
+spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-store: true
+  servlet:
+    multipart:
+      max-file-size: 40MB
+      max-request-size: 41MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+sectoris:
+  workbook: ${SECTORIS_WORKBOOK:../data/Calibrage Direct France 2025.xlsx}
+  geography: ${SECTORIS_GEOGRAPHY:../geoson.geojson}
+  storage: ${SECTORIS_STORAGE:./data/scenarios}
+  imported-workbook: ${SECTORIS_IMPORTED_WORKBOOK:./data/imported-workbook.xlsx}
